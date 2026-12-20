@@ -130,12 +130,13 @@ const EVA=[{"id":1,"type":"BL","title":"Kunjungan Pertama BL (Triwulan I)","tw":
 const BL_N={LAP:'Laporan Perjalanan',BL:'Kunjungan BL',HR:'Kunjungan HR',PEM:'Pemutakhiran Sampel',TIM:'Pertemuan Tim',PERS:'Persiapan 2026'};
 const MON=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const DOW=['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
-let S={olah:[],dok:{rows:{},at:''},done:{},chk:{},note:{},lead:1,simDate:'',role:'',who:'',reports:{},users:{},cur:'',base:'',rt:{},gt:{},hs:{}};
+let S={olah:[],dok:{rows:{},at:''},done:{},chk:{},note:{},lead:1,simDate:'',role:'',who:'',reports:{},users:{},cur:'',base:'',rt:{},gt:{},hs:{},cs:{}};
 try{const r=localStorage.getItem('spkrt27');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const SYNC='https://script.google.com/macros/s/AKfycbyZ9gI4tIlsu_mmSQ9L8xJEbQNEWcHBqM3DfFmBiYtcXdvT71Nr-GZVqkUXCjfTJj4/exec';const sUrl=()=>(S.sync&&S.sync.url)||SYNC,sTok=()=>(S.sync&&S.sync.tok)||'';
 async function sGet(a,q){const u=sUrl();let r;try{r=await fetch(u+(u.includes('?')?'&':'?')+new URLSearchParams(Object.assign({a},q||{})))}catch(e){const x=new Error('Permintaan GET ke Google gagal ('+(e&&e.message||e)+')');x.srv=1;throw x}const t=await r.text();try{return JSON.parse(t)}catch(e){const m=t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,150);const x=new Error('Balasan Google bukan JSON: '+m);x.srv=1;throw x}}
 async function sPost(a,b){let r;try{r=await fetch(sUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({a},b))})}catch(e){const x=new Error('Permintaan POST ke Google gagal ('+(e&&e.message||e)+'). Cek setelan deployment: akses Siapa saja');x.srv=1;throw x}const t=await r.text();try{return JSON.parse(t)}catch(e){const m=t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,150);const x=new Error('Balasan Google bukan JSON: '+m);x.srv=1;throw x}}
-function save(){try{localStorage.setItem('spkrt27',JSON.stringify(S))}catch(e){}}
+function saveRaw(){try{localStorage.setItem('spkrt27',JSON.stringify(S))}catch(e){}}
+function save(){saveRaw();try{csQ()}catch(e){}}
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 function today(){if(S.simDate){const [y,m,d]=S.simDate.split('-').map(Number);return new Date(y,m-1,d)}const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())}
@@ -172,7 +173,7 @@ async function doLogin(){const nm=document.getElementById('ln').value,er=documen
  const u=S.users[p.k];
  if(!u){const salt=Math.random().toString(36).slice(2);S.users[p.k]={salt,h:await hash(pw,salt)};toast('Password Anda tersimpan. Gunakan ini untuk masuk berikutnya.')}
  else if(await hash(pw,u.salt)!==u.h){er.textContent=kd?'Akun ini masih memakai password lama. Minta kode reset ke admin, lalu pilih Punya kode reset.':'Password salah.';return}
- S.cur=p.k;S.role=p.r;S.base=p.r;S.who=p.n;view='home';save();render()}
+ S.cur=p.k;S.role=p.r;S.base=p.r;S.who=p.n;view='home';save();render();setTimeout(csPull,300)}
 function setMode(m){S.role=m;view='home';save();render();toast('Mode '+RN[m])}
 function logout(){S.cur='';S.role='';S.base='';S.who='';save();render()}
 function forgot(){modal(`<h3 style="margin-top:0">Masukkan kode password</h3><div class="lbl">Minta kode password ke admin, lalu tempel di sini. Password di perangkat ini akan diganti sesuai kode itu, kemajuan yang sudah tersimpan tetap ada.</div><textarea id="fc" placeholder="PWD27:..." style="width:100%;margin-top:8px;min-height:70px"></textarea><div class="row" style="margin-top:12px"><span class="sp"></span><button class="b" onclick="closeM()">Batal</button><button class="b p" onclick="doForgot()">Terapkan</button></div>`)}
@@ -232,6 +233,28 @@ async function agPush(nv,msg){const old=JSON.stringify(S.ag||{});S.ag=nv;if(!sUr
 function agSave(id){const t=document.getElementById('agT').value.trim(),a=document.getElementById('agS').value,b=document.getElementById('agE').value;if(!t||!a||!b){toast('Judul dan tanggal wajib diisi');return}const [y,m,d]=a.split('-').map(Number),n=Math.round((new Date(...b.split('-').map((v,i)=>i===1?v-1:+v))-new Date(y,m-1,d))/DAY);if(n<0){toast('Tanggal selesai tidak boleh sebelum mulai');return}const nv=JSON.parse(JSON.stringify(S.ag||{}));const nid=id||Math.max(999,...Object.keys(nv).map(Number).filter(n=>n>0))+1;nv[nid]={title:t,type:document.getElementById('agY').value,tw:document.getElementById('agW').value||null,y,m,s:d,e:d+n,det:document.getElementById('agD').value.split('\n').map(x=>x.trim()).filter(Boolean)};agPush(nv)}
 function agDel(id,restore){const nv=JSON.parse(JSON.stringify(S.ag||{}));if(restore||id>=1000)delete nv[id];else nv[id]={del:1};if(!restore&&!confirm('Hapus agenda ini untuk semua petugas?'))return;agPush(nv)}
 function agFin(id){const nv=JSON.parse(JSON.stringify(S.ag||{})),e=EVA.find(x=>x.id===id);if(!e)return;const o=Object.assign({},nv[id]||{});if(e.fin){const b0=EVA0.find(x=>x.id===id);if(b0&&b0.fin)o.fin=0;else delete o.fin;if(Object.keys(o).length)nv[id]=o;else delete nv[id]}else{if(!confirm('Tandai "'+e.title+'" selesai untuk semua PPL dan PML?'))return;o.fin=1;nv[id]=o}agPush(nv)}
+
+/* ===== Sinkron Catatan kerja ke Google Sheet (rt=PPL, hs=PML, gt=Pergantian) ===== */
+const CSK=['rt','hs','gt'];let csT=0,csBusy=0,csErrAt=0;
+const csSig=k=>JSON.stringify((S[k]&&S[k][S.who])||[]);
+const csKey=k=>S.who+'|'+k;
+function csDirty(){return CSK.some(k=>{const l=csSig(k),v=(S.cs||{})[csKey(k)];return v===undefined?l!=='[]':l!==v})}
+function csBadge(){if(!sUrl()||!S.cur)return '';return csDirty()?'<span class="tag plain" title="Belum tersimpan di Google Sheet">Menyinkron…</span>':'<span class="tag ok" title="Tersimpan di Google Sheet">Tersimpan di Sheet</span>'}
+async function csChunks(body){const js=body.js,id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),Z=1200,c=Math.max(1,Math.ceil(js.length/Z));let r={ok:0,err:'kosong'};for(let i=0;i<c;i++){r=await sGet('catputc',{k:body.k,h:body.h,t:body.t,nm:body.nm,kind:body.kind,id,i,c,d:js.slice(i*Z,(i+1)*Z)});if(!r.ok)return r;if(r.info)return {ok:0,err:'Code.gs di Google belum versi 8'}}return r}
+async function csPutOne(kind){const js=csSig(kind),body=Object.assign(dkAuth(),{kind,nm:S.who,js});let r;try{r=await sPost('catput',body)}catch(e){if(e&&e.srv)r=await csChunks(body);else throw e}if(r&&r.ok&&!r.info){S.cs[csKey(kind)]=js;saveRaw();return true}if(r&&r.info)throw Object.assign(new Error('Code.gs di Google belum versi 8'),{srv:1});throw Object.assign(new Error('Ditolak: '+((r&&r.err)||'?')),{srv:1})}
+function csMerge(a,b){const m=new Map();(a||[]).forEach(x=>m.set(x.id,x));(b||[]).forEach(x=>m.set(x.id,x));return [...m.values()]}
+async function csPull(){if(csBusy||!S.cur||!S.who||!sUrl()||!navigator.onLine)return;csBusy=1;try{const A=dkAuth();let r;try{r=await sPost('catget',Object.assign(A,{nm:S.who}))}catch(e){if(e&&e.srv)r=await sGet('catget',{k:A.k,h:A.h,t:A.t,nm:S.who});else throw e}
+ if(!r||!r.ok||r.info)return;let ch=0;S.cs=S.cs||{};
+ for(const kind of CSK){const sv=r.items&&r.items[kind],key=csKey(kind),loc=csSig(kind),ls=S.cs[key];S[kind]=S[kind]||{};
+  if(sv){const svs=sv.js;if(loc===svs){S.cs[key]=svs;continue}
+   if(loc===ls){try{S[kind][S.who]=JSON.parse(svs);S.cs[key]=svs;ch=1}catch(e){}}
+   else if(svs===ls){await csPutOne(kind)}
+   else{let sa=[];try{sa=JSON.parse(svs)}catch(e){}S[kind][S.who]=csMerge(sa,(S[kind][S.who]||[]));ch=1;await csPutOne(kind)}}
+  else if(loc!=='[]'){await csPutOne(kind)}else S.cs[key]='[]'}
+ saveRaw();if(ch&&document.getElementById('modal').style.display!=='flex')render();else if(view==='dk'||view==='hp'||view==='hs'||view==='gt')render()}catch(e){csWarn(e)}finally{csBusy=0}}
+function csWarn(e){if(Date.now()-csErrAt<60000)return;csErrAt=Date.now();toast(e&&e.srv?'Catatan belum tersinkron: '+e.message:'Catatan belum tersinkron (periksa internet). Tersimpan di perangkat ini.')}
+function csQ(){if(!S.cur||!S.who||!sUrl())return;clearTimeout(csT);csT=setTimeout(csFlush,1500)}
+async function csFlush(){if(!S.cur||!S.who||!sUrl()||csBusy||!navigator.onLine)return;if(CSK.some(k=>S.cs[csKey(k)]===undefined)){await csPull();return}csBusy=1;try{for(const k of CSK){if(csSig(k)!==S.cs[csKey(k)])await csPutOne(k)}if(view==='hp'||view==='hs'||view==='gt'||view==='dk')render()}catch(e){csWarn(e)}finally{csBusy=0}}
 async function agPull(){if(!navigator.onLine||!sUrl())return;try{const r=await sGet('agget');if(r&&r.ok&&r.ag!==undefined&&JSON.stringify(r.ag||{})!==JSON.stringify(S.ag||{})){S.ag=r.ag||{};save();agApply();if(document.getElementById('modal').style.display!=='flex')render()}if(S.cur&&(S.role==='PPL'||S.role==='PML')&&lapWajib().length&&!window.lpS){window.lpS=1;lapSync()}}catch(e){}}
 function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
 function tick(id,i,v){const k=K(id),a=S.chk[k]||(S.chk[k]=[]);a[i]=v;const e=EV.find(x=>x.id===id),n=dets(e).length;if(v&&n&&a.filter(Boolean).length===n&&!S.done[k]){S.done[k]=1;toast('Semua checklist selesai – kegiatan ditandai selesai')}save();keepOpen(id)}
@@ -330,7 +353,7 @@ function rtv(){
  return h}
 function setRep(rid,eid,v){const r=myRt().find(x=>x.id===rid);r.rep=r.rep||{};if(r.rep[eid]===v)delete r.rep[eid];else r.rep[eid]=v;save();render();const el=document.querySelectorAll('details');}
 function hsp(){if(S.role!=='PPL')return'';const tw=rtTW||curTW(),L=myRt().slice().sort((a,b)=>(a.nks+String(a.no).padStart(2,'0')).localeCompare(b.nks+String(b.no).padStart(2,'0')));
- let h=`<div class="card"><b>Catatan kerja serah terima</b><div class="lbl">Catatan pribadi Anda per rumah tangga dan per tahap. Status resmi ke BPS dipantau di tab Status resmi.</div><div class="row" style="margin-top:8px"><select onchange="rtTW=this.value;render()">${['I','II','III','IV'].map(x=>`<option ${x===tw?'selected':''} value="${x}">Triwulan ${x}</option>`).join('')}</select><span class="sp"></span><button class="b p" onclick="rtForm()">+ Tambah sampel</button></div></div>`;
+ let h=`<div class="card"><b>Catatan kerja serah terima</b><div class="lbl">Catatan pribadi Anda per rumah tangga dan per tahap. Status resmi ke BPS dipantau di tab Status resmi.</div><div class="row" style="margin-top:8px"><select onchange="rtTW=this.value;render()">${['I','II','III','IV'].map(x=>`<option ${x===tw?'selected':''} value="${x}">Triwulan ${x}</option>`).join('')}</select><span class="sp"></span>${csBadge()}<button class="b p" style="margin-left:6px" onclick="rtForm()">+ Tambah sampel</button></div></div>`;
  if(!L.length)return h+'<div class="empty">Belum ada sampel. Ketuk “Tambah sampel”.</div>';
  const N=L.length;h+=`<div class="card"><div class="row"><b>Ringkasan per tahap</b><span class="sp"></span><span class="lbl">${N} sampel · Triwulan ${tw}</span></div>`+HO_PPL.map(g=>{const d=L.filter(r=>g[1].every(([k])=>r.ho&&r.ho[tw+':'+k])).length,p=Math.round(d/N*100);return `<div style="margin-top:9px"><div class="row" style="font-size:13px"><span style="flex:1;min-width:0">${g[0]}</span><b class="${d===N?'':'lbl'}" style="white-space:nowrap">${d}/${N}</b></div><div class="bar" style="margin:3px 0 0"><i style="width:${p}%"></i></div></div>`}).join('')+'</div>';
  h+='<div class="card">'+L.map(r=>{const c=hoCount(r.ho,tw,HO_PPL);return `<details data-id="${r.id}" style="border-top:1px solid var(--line);padding:6px 0"><summary>NKS ${esc(r.nks)} · Ruta ${r.no} · ${esc(r.krt)} <span class="lbl">(${c.d}/${c.n})</span></summary>${hoHtml(r.ho,tw,HO_PPL,'hoTog',r.id)}<div class="row" style="margin-top:8px"><button class="b s" onclick="rtForm(${r.id})">Ubah</button></div></details>`}).join('')+'</div>';
@@ -489,7 +512,7 @@ function hsTog(id,k){const r=myHs().find(x=>x.id===id),tw=rtTW||curTW();r.ho=r.h
 function hsv(){
  if(S.role==='PPL')return'';const tw=rtTW||curTW(),L=myHs();
  let h=`<div class="card"><b>Catatan kerja serah terima</b><div class="lbl">Catatan pribadi Anda per sampel; status resmi ke BPS ada di tab Status resmi, dan tahap terakhir tercentang otomatis saat Anda menekan Serahkan. Tambahkan sampel milik tiap PPL yang Anda awasi, lalu centang tahap serah terima dokumen: dari BPS Kab/Kota ke PML ke PPL, kembali dari PPL ke PML, diperiksa dan dikode, sampai diserahkan ke Koordinator Teknis.</div>
- <div class="row" style="margin-top:8px"><select onchange="rtTW=this.value;render()">${['I','II','III','IV'].map(x=>`<option value="${x}" ${x===tw?'selected':''}>Triwulan ${x}</option>`).join('')}</select><span class="sp"></span><button class="b p" onclick="hsForm()">+ Tambah sampel</button></div></div>`;
+ <div class="row" style="margin-top:8px"><select onchange="rtTW=this.value;render()">${['I','II','III','IV'].map(x=>`<option value="${x}" ${x===tw?'selected':''}>Triwulan ${x}</option>`).join('')}</select><span class="sp"></span>${csBadge()}<button class="b p" style="margin-left:6px" onclick="hsForm()">+ Tambah sampel</button></div></div>`;
  if(!L.length)return h+'<div class="empty">Belum ada sampel.</div>';
  const N=L.length;h+=`<div class="card"><div class="row"><b>Ringkasan per tahap</b><span class="sp"></span><span class="lbl">${N} sampel · Triwulan ${tw}</span></div>`+HO_PML.map(g=>{const d=L.filter(r=>g[1].every(([k])=>r.ho&&r.ho[tw+':'+k])).length,p=Math.round(d/N*100);return `<div style="margin-top:9px"><div class="row" style="font-size:13px"><span style="flex:1;min-width:0">${g[0]}</span><b class="${d===N?'':'lbl'}" style="white-space:nowrap">${d}/${N}</b></div><div class="bar" style="margin-top:3px"><i style="width:${p}%"></i></div></div>`}).join('')+`<div class="lbl" style="margin-top:8px">Sampel dihitung selesai di satu tahap bila semua langkah tahap itu sudah dicentang.</div></div>`;
  const by={};L.forEach(r=>(by[r.ppl]=by[r.ppl]||[]).push(r));
@@ -823,11 +846,11 @@ async function lapSend(){
  }catch(e){btn.disabled=false;btn.textContent='Kirim laporan';toast(e&&e.lp?e.message:'Gagal kirim: '+(e&&e.message||e))}}
 
 render();
-const BUILD='20261220-15';
+const BUILD='20261220-16';
 let updShown=0;
 function updBanner(){updNew=1;if(updShown||document.getElementById('upb'))return;if(view==='home'&&S.cur){render();return}updShown=1;const d=document.createElement('div');d.id='upb';d.setAttribute('role','alert');d.style.cssText='position:fixed;left:12px;right:12px;bottom:14px;z-index:99999;max-width:460px;margin:0 auto;background:#1b1b1b;color:#fff;border:2px solid #d9a21b;border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center;font:14px/1.35 system-ui,sans-serif';d.innerHTML='<div style="flex:1"><b>Ada pembaruan aplikasi</b><div style="font-size:12px;opacity:.85">Ketuk Perbarui agar fitur dan data terbaru dipakai.</div></div><button id="upn" style="background:transparent;color:#ddd;border:1px solid #666;border-radius:9px;padding:8px 10px;font-size:13px">Nanti</button><button id="upg" style="background:#d9a21b;color:#1b1b1b;border:0;border-radius:9px;padding:9px 12px;font-weight:700;font-size:13px">Perbarui versi</button>';document.body.appendChild(d);document.getElementById('upn').onclick=()=>{d.remove();updShown=0;updSnooze=Date.now()+30*60*1000};document.getElementById('upg').onclick=async()=>{try{await fetch(location.pathname+'?u='+Date.now(),{cache:'reload'})}catch(e){}updApp()}}
 let updSnooze=0;
 async function updCheck(){if(!location.protocol.startsWith('http')||!navigator.onLine||Date.now()<updSnooze||updShown)return;try{const r=await fetch(location.pathname+'?c='+Date.now(),{cache:'no-store'});if(!r.ok)return;const s=await r.text(),m=s.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)updBanner()}catch(e){}}
-setTimeout(agPull,1500);setInterval(agPull,5*60*1000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')agPull()});setTimeout(updCheck,4000);setInterval(updCheck,10*60*1000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')updCheck()});
+setTimeout(agPull,1500);setTimeout(csPull,2500);setInterval(agPull,5*60*1000);setInterval(csPull,5*60*1000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){agPull();csPull()}});setTimeout(updCheck,4000);setInterval(updCheck,10*60*1000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')updCheck()});
 </script><script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body></html>
