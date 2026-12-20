@@ -132,7 +132,7 @@ const MON=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','S
 const DOW=['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
 let S={olah:[],dok:{rows:{},at:''},done:{},chk:{},note:{},lead:1,simDate:'',role:'',who:'',reports:{},users:{},cur:'',base:'',rt:{},gt:{},hs:{},cs:{}};
 try{const r=localStorage.getItem('spkrt27');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
-const SYNC='https://script.google.com/macros/s/AKfycbyZ9gI4tIlsu_mmSQ9L8xJEbQNEWcHBqM3DfFmBiYtcXdvT71Nr-GZVqkUXCjfTJj4/exec';const sUrl=()=>(S.sync&&S.sync.url)||SYNC,sTok=()=>(S.sync&&S.sync.tok)||'';
+const SYNC='https://script.google.com/macros/s/AKfycbyZ9gI4tIlsu_mmSQ9L8xJEbQNEWcHBqM3DfFmBiYtcXdvT71Nr-GZVqkUXCjfTJj4/exec';const sUrl=()=>{const u=(S.sync&&S.sync.url||'').trim();return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)?u:SYNC},sTok=()=>(S.sync&&S.sync.tok)||'';
 async function sGet(a,q){const u=sUrl();let r;try{r=await fetch(u+(u.includes('?')?'&':'?')+new URLSearchParams(Object.assign({a},q||{})))}catch(e){const x=new Error('Permintaan GET ke Google gagal ('+(e&&e.message||e)+')');x.srv=1;throw x}const t=await r.text();try{return JSON.parse(t)}catch(e){const m=t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,150);const x=new Error('Balasan Google bukan JSON: '+m);x.srv=1;throw x}}
 async function sPost(a,b){let r;try{r=await fetch(sUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({a},b))})}catch(e){const x=new Error('Permintaan POST ke Google gagal ('+(e&&e.message||e)+'). Cek setelan deployment: akses Siapa saja');x.srv=1;throw x}const t=await r.text();try{return JSON.parse(t)}catch(e){const m=t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,150);const x=new Error('Balasan Google bukan JSON: '+m);x.srv=1;throw x}}
 function saveRaw(){try{localStorage.setItem('spkrt27',JSON.stringify(S))}catch(e){}}
@@ -846,7 +846,7 @@ async function lapSend(){
  }catch(e){btn.disabled=false;btn.textContent='Kirim laporan';toast(e&&e.lp?e.message:'Gagal kirim: '+(e&&e.message||e))}}
 
 render();
-const BUILD='20261220-16';
+const BUILD='20261220-17';
 let updShown=0;
 function updBanner(){updNew=1;if(updShown||document.getElementById('upb'))return;if(view==='home'&&S.cur){render();return}updShown=1;const d=document.createElement('div');d.id='upb';d.setAttribute('role','alert');d.style.cssText='position:fixed;left:12px;right:12px;bottom:14px;z-index:99999;max-width:460px;margin:0 auto;background:#1b1b1b;color:#fff;border:2px solid #d9a21b;border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center;font:14px/1.35 system-ui,sans-serif';d.innerHTML='<div style="flex:1"><b>Ada pembaruan aplikasi</b><div style="font-size:12px;opacity:.85">Ketuk Perbarui agar fitur dan data terbaru dipakai.</div></div><button id="upn" style="background:transparent;color:#ddd;border:1px solid #666;border-radius:9px;padding:8px 10px;font-size:13px">Nanti</button><button id="upg" style="background:#d9a21b;color:#1b1b1b;border:0;border-radius:9px;padding:9px 12px;font-weight:700;font-size:13px">Perbarui versi</button>';document.body.appendChild(d);document.getElementById('upn').onclick=()=>{d.remove();updShown=0;updSnooze=Date.now()+30*60*1000};document.getElementById('upg').onclick=async()=>{try{await fetch(location.pathname+'?u='+Date.now(),{cache:'reload'})}catch(e){}updApp()}}
 let updSnooze=0;
